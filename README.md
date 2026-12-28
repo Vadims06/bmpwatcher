@@ -29,7 +29,7 @@ When a BMP session starts, the router replays its whole table. BMP Watcher colle
 An OSPF Watcher and a BMP Watcher on the same network are two watchers on the Monitoring page, but one graph: BGP is shown over the OSPF graph, not on a second graph. The OSPF graph can also be an uploaded LSDB.
 
 ## Quick start: topolograph.com
-Watchers with live events and event history run on [topolograph.com](https://topolograph.com). They are free.
+Watchers with live events and event history run on [topolograph.com](https://topolograph.com).
 
 1. Sign in, open **Monitoring** and press **+ Add watcher**.
 2. Choose **BMP Watcher**, the mode (**Topology + events** or **Topology only**), and enter the watcher host address as the routers reach it.
