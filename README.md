@@ -38,7 +38,7 @@ Watchers with live events and event history run on [topolograph.com](https://top
 
 <img src="docs/wizard-bmp-modes.png" alt="Add watcher: Topology + events or Topology only" width="48%"> <img src="docs/wizard-bmp-command.png" alt="Add watcher: one command with a one-time code" width="48%">
 
-A watcher works together with Topolograph: it sends its data there and stops when Topolograph is unreachable or its token has ended.
+A watcher works together with Topolograph and stops when its token has ended. What happens while Topolograph is unreachable: [When Topolograph is unreachable](#when-topolograph-is-unreachable).
 
 No events on the dashboard? Start with [Troubleshooting](#troubleshooting).
 
@@ -107,18 +107,28 @@ The syntax for IOS-XR, Junos and SR OS is indicative; check your release notes f
 ## Watcher host
 * Linux x86_64 host; root is not needed. Topology only with docker compose: Docker, Docker Compose v2, git, curl and sudo
 * The BMP TCP port (11019 by default) is open from the routers
+* 500 MB of free disk space for changes that wait for Topolograph, in `~/.local/state/topolograph-watcher` (as root: `/var/lib/topolograph-watcher`)
 * Access to Topolograph: topolograph.com over HTTPS, or your own Topolograph over HTTP
 
 ## Run, restart, stop
 On topolograph.com:
 * The first start uses the command from the **+ Add watcher** page with its one-time code.
 * Restart with the saved token: `./bmpwatcher up --watcher <name>`.
-* Stop with Ctrl-C. The watcher also stops by itself when its token ends or is refused, or when it cannot reach Topolograph for longer than its lease.
+* Stop with Ctrl-C. The watcher also stops by itself when its token ends or is refused, or when the same watcher is started on another host.
 
 Topology only with docker compose: the containers restart by themselves after a crash or a reboot, as long as Docker starts at boot (`systemctl enable docker`). Stop them with `docker compose --profile collector down` in the download folder. After changing answers on the watcher page, run `configure.sh` again.
 
+## When Topolograph is unreachable
+The watcher keeps collecting. In **Topology + events** mode every change waits in a file of at most 500 MB and is sent when Topolograph answers again, in the order it happened and with its own time. Example: Topolograph is away from 10:00 to 11:00 and a prefix is withdrawn at 10:05; at 11:00 the event arrives with the time 10:05.
+
+* When the file is full, new changes are not kept. The watcher then sends the whole table, so the routes are right again, but the events of that time are missing.
+* A restart of the watcher empties the file and starts with a new table.
+* In **Topology only** mode there are no events to keep: the newest table is sent.
+
+One table may take up to 100 MB, about 115 000 routes. A larger one is refused: the watcher stops and prints the size.
+
 ## Check it on Topolograph
-The first snapshot goes out once every router has replayed its table: about 30 seconds after its routes stop arriving, at most 5 minutes after the first one. The watcher then prints `topology posted`. In Topolograph open the BGP graph from the graphs list, or, when it is bound to your OSPF or IS-IS graph, that graph: its BGP overlay shows the sessions, and **Graph table → BGP Routes** the routes (see [BGP topology on its own, or BGP over OSPF / IS-IS](#bgp-topology-on-its-own-or-bgp-over-ospf--is-is)). EVPN underlay questions need the IGP graph: upload the LSDB of your network or run [OSPF Watcher](https://github.com/Vadims06/ospfwatcher) / [IS-IS Watcher](https://github.com/Vadims06/isiswatcher). Every Topolograph account also holds a demo BGP graph.
+The first snapshot goes out once every router has replayed its table: about 30 seconds after its routes stop arriving, at most 5 minutes after the first one. The watcher then prints `Topolograph stored the table`. In Topolograph open the BGP graph from the graphs list, or, when it is bound to your OSPF or IS-IS graph, that graph: its BGP overlay shows the sessions, and **Graph table → BGP Routes** the routes (see [BGP topology on its own, or BGP over OSPF / IS-IS](#bgp-topology-on-its-own-or-bgp-over-ospf--is-is)). EVPN underlay questions need the IGP graph: upload the LSDB of your network or run [OSPF Watcher](https://github.com/Vadims06/ospfwatcher) / [IS-IS Watcher](https://github.com/Vadims06/isiswatcher). Every Topolograph account also holds a demo BGP graph.
 
 ## Troubleshooting
 ##### Symptoms
@@ -132,8 +142,16 @@ The router has no BMP session with the watcher.
 The BMP session is up, but no BGP graph appears on Topolograph.
 
 ##### Steps:
-1. No `topology posted` line yet: on FRR, `show bmp` shows `MonSent 0` until the router starts sending its table. With BMP added to a running FRR this was seen to take up to 5 minutes after the session came up.
+1. No `Topolograph stored the table` line yet: on FRR, `show bmp` shows `MonSent 0` until the router starts sending its table. With BMP added to a running FRR this was seen to take up to 5 minutes after the session came up.
 2. The watcher exits saying the token ended or was refused. On topolograph.com, start it again from the **+ Add watcher** page with a new one-time code. With docker compose, run the commands from the watcher page again.
+
+##### Symptoms
+The watcher stops with `the table is too large`.
+
+##### Steps:
+1. The table of all routers of this watcher is above 100 MB. Send fewer tables: only pre-policy or only post-policy, or only the address families you need.
+2. Or split the routers between two watchers.
+3. With your own reverse proxy in front of Topolograph, check that it accepts request bodies of 100 MB.
 
 ### Topolograph suite
 * OSPF Watcher [link](https://github.com/Vadims06/ospfwatcher)
