@@ -147,4 +147,6 @@ The BMP session is up, but no BGP graph appears on Topolograph.
 * admin at topolograph.com
 
 ### License
-The `bmpwatcher` binary is licensed under its EULA, published with each release next to the binary. BMP Watcher is derived from [gobmp](https://github.com/sbezverk/gobmp) (Apache License 2.0).
+The [MIT licence](LICENSE) covers the files of this repository: the install scripts, the Compose file, the settings and the labs.
+
+It does not cover the `bmpwatcher` program in the Docker image. That is licensed under its EULA, which the image carries in `/usr/share/licenses/bmpwatcher/` together with the licences of the libraries in it. BMP Watcher is derived from [gobmp](https://github.com/sbezverk/gobmp) (Apache License 2.0).
